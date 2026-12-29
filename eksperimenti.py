@@ -24,14 +24,14 @@ def napravi_mrezu(n):
     return np.column_stack((xx.ravel(), yy.ravel()))
 
 
-def blokiraj_na_stranicama(indeksi, coords_all, used_points):
+def blokiraj_na_stranicama(indeksi, coords_all, used_points, eps=1e-9):
     pts = [tuple(coords_all[i]) for i in indeksi]
     edges = ((pts[0], pts[1]), (pts[1], pts[2]), (pts[2], pts[0]))
     for i in indeksi:
         used_points.add(i)
     for idx, p in enumerate(coords_all):
         pt = tuple(p)
-        if any(point_on_segment(pt, a, b) for a, b in edges):
+        if any(point_on_segment(pt, a, b, eps) for a, b in edges):
             used_points.add(idx)
 
 
@@ -120,6 +120,7 @@ def odigraj_partiju(n, ai_igrac, budzet_s, seed, blokirane_pocetne=None):
                     ai_igrac=ai_igrac,
                     na_redu=igrac,
                     max_vrijeme_s=budzet_s,
+                    koristi_tt=(n <= 10),
                 )
             finally:
                 random.setstate(state_before)
@@ -151,9 +152,15 @@ def odigraj_partiju(n, ai_igrac, budzet_s, seed, blokirane_pocetne=None):
         igrac = 2 if igrac == 1 else 1
 
 
-def pokreni_eksperimente(partija_po_ulozi=500, budzeti=None, izlaz_csv="rezultati.csv", porazi_jsonl="porazi.jsonl"):
+def pokreni_eksperimente(
+    partija_po_ulozi=500,
+    budzeti=None,
+    izlaz_csv="rezultati.csv",
+    porazi_jsonl="porazi.jsonl",
+    seed_offset=0,
+):
     if budzeti is None:
-        budzeti = {6: 0.05, 10: 0.10, 20: 0.20}
+        budzeti = {6: 0.30, 10: 0.25, 20: 0.25}
 
     table = [
         ("6x6", 6, None),
@@ -173,7 +180,7 @@ def pokreni_eksperimente(partija_po_ulozi=500, budzeti=None, izlaz_csv="rezultat
                 fallback_lista = []
 
                 for i in range(partija_po_ulozi):
-                    seed = n * 100_000 + ai_igrac * 10_000 + i
+                    seed = seed_offset + n * 100_000 + ai_igrac * 10_000 + i
                     res = odigraj_partiju(n, ai_igrac, budzet, seed, blokirane_pocetne=blokirane)
                     pobjede += res["ai_pobijedio"]
                     avg_ms_lista.append(res["avg_ai_ms"])
@@ -213,4 +220,4 @@ def pokreni_eksperimente(partija_po_ulozi=500, budzeti=None, izlaz_csv="rezultat
 
 
 if __name__ == "__main__":
-    pokreni_eksperimente(partija_po_ulozi=100)
+    pokreni_eksperimente(partija_po_ulozi=100, seed_offset=0)

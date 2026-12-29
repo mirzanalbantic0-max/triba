@@ -1,5 +1,6 @@
 from itertools import combinations
 import heapq
+import itertools
 import random
 import matplotlib.pyplot as plt
 from matplotlib.patches import Polygon
@@ -145,13 +146,6 @@ def pronadji_potez_brzo(pts_all, used_set, tris_edges, pokusaja=400, prozor_kand
     if n < 3:
         return None
 
-    # U završnici provjeravamo sve kombinacije da izbjegnemo lažni kraj partije
-    if n <= 28:
-        for comb in combinations(slobodne, 3):
-            if trougao_dozvoljen_brzo(comb, pts_all, used_set, tris_edges):
-                return comb
-        return None
-
     for _ in range(min(pokusaja, 180)):
         anchor = slobodne[random.randrange(n)]
         ax_pt, ay_pt = pts_all[anchor]
@@ -171,6 +165,11 @@ def pronadji_potez_brzo(pts_all, used_set, tris_edges, pokusaja=400, prozor_kand
         comb = tuple(random.sample(slobodne, 3))
         if trougao_dozvoljen_brzo(comb, pts_all, used_set, tris_edges):
             return comb
+
+    if n <= 28:
+        for comb in itertools.islice(combinations(slobodne, 3), 10000):
+            if trougao_dozvoljen_brzo(comb, pts_all, used_set, tris_edges):
+                return comb
 
     return None
 
@@ -215,7 +214,7 @@ def nacrtaj_trougao(indeksi, igrac_id):
 def _lokalni_minimax_ab(pts_all, used_set, tris, tris_edges, dubina, alpha, beta, max_igrac, ai_igrac, na_redu):
     slobodne = [i for i in range(len(pts_all)) if i not in used_set]
     if len(slobodne) > 12:
-        slobodne = slobodne[:12]
+        slobodne = random.sample(slobodne, 12)
 
     limit_grana = 6 if cols >= 20 else 10
     potezi = []
@@ -296,16 +295,8 @@ def je_random_na_redu():
     return rezim_igre == "AI vs Rand" and igrac == 2
 
 
-def _zavrsi_partiju_ako_nema_poteza(gubitnik):
-    global game_over, igra_pokrenuta
-    game_over = True
-    igra_pokrenuta = False
-    pobjednik = 2 if gubitnik == 1 else 1
-    status_text.set_text(f"Kraj! Igrač {gubitnik} nema potez — pobjeđuje Igrač {pobjednik}.")
-
-
 def odigraj_random_potez():
-    global igrac, potez_u_toku
+    global igrac, game_over, potez_u_toku
     if game_over or potez_u_toku:
         return
 
@@ -321,11 +312,16 @@ def odigraj_random_potez():
             nacrtaj_trougao(list(potez), igrac)
             igrac = 2 if igrac == 1 else 1
             if not ima_li_poteza():
-                _zavrsi_partiju_ako_nema_poteza(igrac)
+                game_over = True
+                gubitnik = igrac
+                pobjednik = 2 if gubitnik == 1 else 1
+                status_text.set_text(f"Kraj! Igrač {gubitnik} nema potez — pobjeđuje Igrač {pobjednik}.")
             else:
                 status_text.set_text(f"Random igrač je odigrao. Na redu je Igrač {igrac} ({rezim_igre}).")
         else:
-            _zavrsi_partiju_ako_nema_poteza(igrac)
+            game_over = True
+            pobjednik = 2 if igrac == 1 else 1
+            status_text.set_text(f"Kraj! Igrač {igrac} nema potez — pobjeđuje Igrač {pobjednik}.")
 
         refresh_colors()
     finally:
@@ -333,7 +329,7 @@ def odigraj_random_potez():
 
 
 def odigraj_ai_potez():
-    global igrac, potez_u_toku
+    global igrac, game_over, potez_u_toku
     if game_over or potez_u_toku:
         return
 
@@ -343,7 +339,10 @@ def odigraj_ai_potez():
         tris_edges = napravi_tris_edges(sacuvani_trouglovi)
 
         if pronadji_potez_brzo(pts_all, used_points, tris_edges) is None:
-            _zavrsi_partiju_ako_nema_poteza(igrac)
+            game_over = True
+            gubitnik = igrac
+            pobjednik = 2 if gubitnik == 1 else 1
+            status_text.set_text(f"Kraj! Igrač {gubitnik} nema potez — pobjeđuje Igrač {pobjednik}.")
             refresh_colors()
             return
 
@@ -372,11 +371,16 @@ def odigraj_ai_potez():
             nacrtaj_trougao(list(potez), igrac)
             igrac = 2 if igrac == 1 else 1
             if not ima_li_poteza():
-                _zavrsi_partiju_ako_nema_poteza(igrac)
+                game_over = True
+                gubitnik = igrac
+                pobjednik = 2 if gubitnik == 1 else 1
+                status_text.set_text(f"Kraj! Igrač {gubitnik} nema potez — pobjeđuje Igrač {pobjednik}.")
             else:
                 status_text.set_text(f"AI je odigrao. Na redu je Igrač {igrac} ({rezim_igre}).")
         else:
-            _zavrsi_partiju_ako_nema_poteza(igrac)
+            game_over = True
+            pobjednik = 2 if igrac == 1 else 1
+            status_text.set_text(f"Kraj! Igrač {igrac} nema potez — pobjeđuje Igrač {pobjednik}.")
 
         refresh_colors()
     finally:
@@ -433,7 +437,7 @@ def reset_partije(nova_velicina=None, novi_rezim=None):
 
 
 def on_click(event):
-    global igrac, brojac
+    global igrac, brojac, game_over
 
     if event.inaxes != ax or event.xdata is None or event.ydata is None:
         return
@@ -475,7 +479,10 @@ def on_click(event):
                 igrac = 2 if igrac == 1 else 1
                 brojac = 0
                 if not ima_li_poteza():
-                    _zavrsi_partiju_ako_nema_poteza(igrac)
+                    game_over = True
+                    gubitnik = igrac
+                    pobjednik = 2 if gubitnik == 1 else 1
+                    status_text.set_text(f"Kraj! Igrač {gubitnik} nema potez — pobjeđuje Igrač {pobjednik}.")
                 elif je_ai_na_redu():
                     odigraj_ai_potez()
                 else:
@@ -527,21 +534,18 @@ if __name__ == "__main__":
 
     def on_timer():
         if not igra_pokrenuta or game_over or potez_u_toku or rezim_blokiranja:
-            btn_start.label.set_text("Start" if game_over or not igra_pokrenuta else "Pauza")
-            fig.canvas.draw_idle()
             return
-
         if rezim_igre == "AI vs AI":
             odigraj_ai_potez()
+            zakazi_sljedeci_potez()
         elif rezim_igre == "AI vs Rand" and igrac == 2:
             odigraj_random_potez()
-
+            if not game_over and rezim_igre == "AI vs Rand" and igrac == 1:
+                odigraj_ai_potez()
+            zakazi_sljedeci_potez()
         if game_over:
             btn_start.label.set_text("Start")
             fig.canvas.draw_idle()
-            return
-
-        zakazi_sljedeci_potez()
 
     def pokreni_ili_pauziraj(event=None):
         global igra_pokrenuta, rezim_blokiranja
@@ -557,10 +561,7 @@ if __name__ == "__main__":
         if igra_pokrenuta:
             if rezim_igre in ("AI vs P", "AI vs Rand") and igrac == 1 and not potez_u_toku:
                 odigraj_ai_potez()
-            if not game_over:
-                zakazi_sljedeci_potez()
-            else:
-                btn_start.label.set_text("Start")
+            zakazi_sljedeci_potez()
         else:
             timer.stop()
             status_text.set_text(
